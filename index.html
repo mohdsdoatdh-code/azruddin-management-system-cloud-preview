@@ -197,7 +197,7 @@ async function initDB(){
     else if(r.section==='month_payments'){m.payments=m.payments||[];m.payments.push(...(r.payload||[]))}
     else if(String(r.section||'').startsWith('month_payment_days:')){const day=r.section.slice('month_payment_days:'.length);m.paymentDays=m.paymentDays||{};m.paymentDays[day]=m.paymentDays[day]||[];m.paymentDays[day].push(...(r.payload||[]))}
    }
-   for(const m of Object.values(db.months)){if(m.consumers)m.consumers.sort((a,b)=>key(a.account).localeCompare(key(b.account)));if(m.payments)m.payments.sort((a,b)=>String(a.receipt||'').localeCompare(String(b.receipt||'')))}
+   for(const m of Object.values(db.months)){m.consumers=Array.isArray(m.consumers)?m.consumers:[];m.payments=Array.isArray(m.payments)?m.payments:[];m.paymentDays=m.paymentDays&&typeof m.paymentDays==='object'?m.paymentDays:{};m.consumers.sort((a,b)=>key(a.account).localeCompare(key(b.account)));m.payments.sort((a,b)=>String(a.receipt||'').localeCompare(String(b.receipt||'')));for(const day of Object.keys(m.paymentDays)){if(!Array.isArray(m.paymentDays[day]))m.paymentDays[day]=[]}}
   }else if(local&&local.months&&local.assignments){
    db=local; await cloudSaveDB(true);
   }
@@ -247,7 +247,7 @@ function money(v){return '₹'+num(v).toLocaleString('en-IN',{maximumFractionDig
 function monthOptions(){let d=new Date();d.setDate(1);let a=[];for(let i=0;i<12;i++){let x=new Date(d.getFullYear(),d.getMonth()-i,1);a.push({v:`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}`,t:x.toLocaleString('en-IN',{month:'long',year:'numeric'})})}return a}
 function initMonths(){let opts=monthOptions();let report=[...opts];Object.keys(db.months||{}).forEach(k=>{if(!report.some(o=>o.v===k)){let [y,m]=k.split('-').map(Number);report.push({v:k,t:new Date(y,m-1,1).toLocaleString('en-IN',{month:'long',year:'numeric'})})}});report.sort((a,b)=>b.v.localeCompare(a.v));let mf=document.getElementById('monthFilter');if(mf){mf.innerHTML=report.map(o=>`<option value="${o.v}">${o.t}</option>`).join('');mf.value=report[0]?.v||opts[0].v}['connectedUploadMonth','disconnectedUploadMonth','paymentUploadMonth'].forEach(id=>{let el=document.getElementById(id);if(el){el.innerHTML=report.map(o=>`<option value="${o.v}">${o.t}</option>`).join('');el.value=mf?.value||opts[0].v}})}
 function selected(){return document.getElementById('monthFilter').value}
-function getMonth(){return db.months[selected()]||{consumers:[],payments:[],createdAt:null}}
+function getMonth(){const m=db.months[selected()]||{consumers:[],payments:[],paymentDays:{},createdAt:null};if(!Array.isArray(m.consumers))m.consumers=[];if(!Array.isArray(m.payments))m.payments=[];if(!m.paymentDays||typeof m.paymentDays!=='object')m.paymentDays={};return m}
 function paymentsForMonth(m){if(m&&m.paymentDays)return Object.values(m.paymentDays).flat();return (m&&m.payments)||[]}
 function getJE(c){
  let direct=db.assignments['ACCOUNT:'+key(c.account)];
