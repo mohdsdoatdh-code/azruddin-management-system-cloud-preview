@@ -206,7 +206,7 @@ async function initDB(){
   await cloudSaveDB(true);initMonths();render();
   document.getElementById('storageState').textContent='Secure cloud sync enabled';
   document.getElementById('appRoot').classList.add('ready');
- }catch(e){document.getElementById('storageState').textContent='Cloud connection issue';document.getElementById('loginError').textContent='Could not load cloud data: '+(e?.message||e);console.error(e)}
+ }catch(e){document.getElementById('storageState').textContent='Cloud connection issue';document.getElementById('loginError').textContent='Could not load cloud data: '+(e?.message||e)+'. Your sign-in is still active; please retry. If this continues, contact the app administrator.';console.error('AMS cloud initialisation failed:',e);throw e}
 }
 let cloudSaveTimer=null,cloudSaveBusy=false,cloudSaveAgain=false;
 function saveDB(){
@@ -644,12 +644,15 @@ const cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE
 let currentSession=null;
 async function enterWithSession(session){
  currentSession=session;
+ document.getElementById('loginScreen').style.display='flex';
+ document.getElementById('appRoot').classList.remove('ready');
+ document.getElementById('loginError').textContent='Signed in. Loading your cloud records…';
  const {data:profile,error}=await cloudClient.from('profiles').select('role,active,display_name').eq('id',session.user.id).maybeSingle();
  if(error)throw error;
  if(!profile||profile.role!=='sdo'||profile.active!==true){await cloudClient.auth.signOut();throw new Error('This account is not authorised as the active SDO Admin. Ask the project administrator to verify the profile.')}
- document.getElementById('loginScreen').style.display='none';
- document.getElementById('appRoot').classList.remove('ready');
  await initDB();
+ document.getElementById('loginScreen').style.display='none';
+ document.getElementById('loginError').textContent='';
 }
 cloudClient.auth.onAuthStateChange((event,session)=>{
  if(event==='SIGNED_OUT'){currentSession=null;document.getElementById('appRoot').classList.remove('ready');document.getElementById('loginScreen').style.display='flex'}
@@ -661,6 +664,6 @@ document.getElementById('loginForm').addEventListener('submit',async e=>{
 document.getElementById('forgotPassword').addEventListener('click',async e=>{e.preventDefault();const email=document.getElementById('loginEmail').value.trim();if(!email){document.getElementById('loginError').textContent='Enter your Admin email address first, then select Forgot password.';return}const {error}=await cloudClient.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});document.getElementById('loginError').textContent=error?error.message:'If the account exists, Supabase will send password-reset instructions.'});
 (async()=>{const {data,error}=await cloudClient.auth.getSession();if(error){document.getElementById('loginError').textContent=error.message;return}if(data.session){try{await enterWithSession(data.session)}catch(e){document.getElementById('loginError').textContent=e.message}}})();
 
-initMonths();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+initMonths();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=1.2',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});
 </script>
 </body></html>
