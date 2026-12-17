@@ -22,6 +22,7 @@ label{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:12
 h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;margin:0 0 10px}
 .filters{align-items:end}.filters label{flex:1;min-width:160px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
+#managementSections{display:flex;flex-direction:column;gap:12px}
 table{border-collapse:collapse;width:100%;font-size:12px;min-width:720px}th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}th{background:#f5f8fb;color:#4e6072;position:sticky;top:0}
 .table-wrap{overflow:auto;max-height:460px;border:1px solid var(--line);border-radius:9px}
 .muted{color:var(--muted)}.notice{padding:11px 13px;border-radius:9px;background:#fff6df;color:#6f4b00;margin:10px 0}
@@ -55,7 +56,7 @@ footer{padding:22px;text-align:center;color:var(--muted);font-size:11px}
 <div id="appRoot">
 <header><div><h1>Azruddin Management System</h1><small>Revenue Recovery Monitoring</small></div><div class="actions"><span id="storageState">Secure cloud connection</span><button class="secondary" onclick="signOutAdmin()">Sign out</button></div></header>
 <main class="wrap">
-<div class="notice"><b>Important:</b> This version stores data in this browser's IndexedDB on this device, which supports larger workbooks than browser localStorage. It is not yet a shared, secured multi-user deployment. Disconnection marking is for prototype testing only; secure Admin/JE authorization will be enforced in the online production version. Download periodic backups; do not clear browser site data.</div>
+<div class="notice"><b>Testing notice:</b> Use dummy records only until cloud synchronisation, access controls and backups have been independently verified. Do not upload real consumer or payment data to this preview.</div>
 <div class="toolbar">
  <div><b>Recovery Dashboard</b><div class="muted" id="periodLabel">Select a month and consumer category</div></div>
  <div class="actions"><button class="secondary" onclick="exportCSV()">Export filtered Excel</button><button onclick="window.print()" class="secondary">Print / Save PDF</button></div>
@@ -78,8 +79,48 @@ footer{padding:22px;text-align:center;color:var(--muted);font-size:11px}
  <div class="card kpi clickable-kpi" role="button" tabindex="0" title="Download accounts identified as wrong bill as Excel" onclick="exportDashboardList('wrongBill')"><div class="name">Wrong bill identified · Download Excel</div><div class="value" id="kWrongBill">0</div><div class="sub">Accounts flagged by JE / Admin</div></div>
  <div class="card kpi"><div class="name">Court / Government</div><div class="value" id="kFuture">0</div><div class="sub">Provision ready; upload lists later</div></div>
 </div>
-<div class="grid">
- <section class="card"><h2>Monthly connected defaulter list</h2>
+<div class="grid" id="managementSections">
+<section class="card" style="margin-top:14px">
+ <div class="toolbar"><h2>Consumer Register — Connected and Disconnected Defaulters</h2><div class="actions"><input id="searchBox" placeholder="Search account, name, feeder..." oninput="renderTable()"><button class="secondary" onclick="exportCSV()">Export Excel</button></div></div>
+ <div class="table-wrap"><table><thead><tr><th>Account No.</th><th>Consumer name</th><th>Category</th><th>Feeder</th><th>JE</th><th>Outstanding</th><th>Matched payment</th><th>Recovery status</th><th>Disconnection action</th></tr></thead><tbody id="consumerRows"><tr><td colspan="8" class="muted">No data uploaded for this month yet.</td></tr></tbody></table></div>
+ <p class="muted">Use the Consumer category filter in the Dashboard to view Connected or Disconnected defaulters separately. Recovery status is automatic from payment receipts. Concerned JEs and Admin can mark an account as Wrong Bill Identified or PDCO Affected. These flags appear in dashboard totals, Excel exports and applicable recovery reports.</p>
+</section>
+<section class="card"><h2>Account reassignment and feeder allocation</h2>
+  <p class="muted">You can change the JE for any account, including accounts already assigned to another JE. Search by account number or consumer name to reassign an individual account. Individual account assignment takes priority over feeder allocation.</p>
+  <div class="filters"><label>Assignment type<select id="assignmentType" onchange="updateAssignmentControls()"><option value="FEEDER">Feeder code</option><option value="OLD">Old account number code</option><option value="ACCOUNT">Individual account number</option></select></label><label id="assignmentCodeLabel">Code<input id="feederCode" placeholder="e.g. 1347CITY5 or DD1D"></label><label id="assignmentAccountLabel" class="hidden">Search account number or consumer name<input id="assignmentAccountSearch" list="assignmentAccountOptions" autocomplete="off" placeholder="Type account number or consumer name"><datalist id="assignmentAccountOptions"></datalist><small class="muted">Choose a matching suggestion from the list.</small></label><label>Assign to<select id="feederJE"><option>Sunil JE</option><option>Surendra JE</option><option>Parjeet JE</option><option>Sandeep JE</option></select></label></div>
+  <button style="margin-top:10px" onclick="saveAssignment()">Save / Change JE allocation</button>
+  <div id="assignmentSummary" class="muted" style="margin-top:10px"></div>
+ </section>
+<section class="card"><h2>Court case account master list</h2>
+  <div class="filters"><label>Court case Excel<input id="courtFile" type="file" accept=".xlsx,.xls"></label></div>
+  <div class="actions" style="margin-top:10px"><button onclick="importMasterList('courtCases')">Upload / Replace Court Case List</button></div>
+  <p class="muted" id="courtStatus">This independent master list remains active until Admin replaces it.</p>
+ </section>
+<section class="card"><h2>Government connection master list</h2>
+  <div class="filters"><label>Government connections Excel<input id="govtFile" type="file" accept=".xlsx,.xls"></label></div>
+  <div class="actions" style="margin-top:10px"><button onclick="importMasterList('govtConnections')">Upload / Replace Government List</button></div>
+  <p class="muted" id="govtStatus">This independent master list remains active until Admin replaces it.</p>
+ </section>
+<section class="card"><h2>Manually add a Court Case or Government account</h2>
+  <p class="muted">Use this when an account is missing from the uploaded Court Case or Government Excel list. If the account is already in the monthly connected/disconnected list, its consumer name and outstanding amount will be linked automatically in the dashboard.</p>
+  <div class="filters"><label>Account number<input id="manualMasterAccount" placeholder="Enter account number"></label><label>Consumer name (optional)<input id="manualMasterName" placeholder="Enter consumer name"></label><label>Category<select id="manualMasterCategory"><option value="courtCases">Court Case</option><option value="govtConnections">Government</option></select></label></div>
+  <div class="actions" style="margin-top:10px"><button onclick="addManualMasterAccount()">Add account to selected list</button></div>
+  <p class="muted" id="manualMasterStatus">Manually added accounts remain in the selected master list when monthly defaulting lists are replaced.</p>
+ </section>
+<section class="card"><h2>SE Recovery format – upload template</h2>
+  <p class="muted">Upload the official SE workbook containing both Connected and Disconnected sheets. The uploaded template is retained until replaced.</p>
+  <label>SE Recovery Excel template (.xlsx)<input id="seTemplateFile" type="file" accept=".xlsx"></label>
+  <div class="actions" style="margin-top:10px"><button onclick="uploadReportTemplate('se')">Upload / Replace SE Format</button><button class="secondary" onclick="generateSEReport()">Download SE Recovery Excel</button></div>
+  <p class="muted" id="seTemplateStatus">Default SE format is available. You may upload a revised template.</p>
+ </section>
+<section class="card"><h2>Chief Recovery format – upload template</h2>
+  <p class="muted">Upload the official Chief Recovery workbook separately. The uploaded template is retained until replaced.</p>
+  <label>Chief Recovery Excel template (.xlsx)<input id="chiefTemplateFile" type="file" accept=".xlsx"></label>
+  <div class="actions" style="margin-top:10px"><button onclick="uploadReportTemplate('chief')">Upload / Replace Chief Format</button><button class="secondary" onclick="generateChiefReport()">Download Chief Recovery Excel</button></div>
+  <p class="muted" id="chiefTemplateStatus">Default Chief format is available. You may upload a revised template.</p>
+ </section>
+<p class="muted" id="reportStatus">Choose the reporting month in the dashboard. Each report downloads as a separate Excel workbook.</p>
+<section class="card"><h2>Monthly connected defaulter list</h2>
   <div class="filters">
    <label>Reporting month<select id="connectedUploadMonth"></select></label>
    <label>Connected consumers Excel<input id="connectedFile" type="file" accept=".xlsx,.xls"></label>
@@ -87,7 +128,7 @@ footer{padding:22px;text-align:center;color:var(--muted);font-size:11px}
   <div class="actions" style="margin-top:10px"><button onclick="importDefaultingCategory('Connected')">Upload / Replace Connected List</button></div>
   <p class="muted" id="connectedStatus">After upload, this area will confirm success/failure, file name, row count and time. Only the Connected list for the selected month will be replaced.</p>
  </section>
- <section class="card"><h2>Monthly disconnected defaulter list</h2>
+<section class="card"><h2>Monthly disconnected defaulter list</h2>
   <div class="filters">
    <label>Reporting month<select id="disconnectedUploadMonth"></select></label>
    <label>Disconnected consumers Excel<input id="disconnectedFile" type="file" accept=".xlsx,.xls"></label>
@@ -95,7 +136,7 @@ footer{padding:22px;text-align:center;color:var(--muted);font-size:11px}
   <div class="actions" style="margin-top:10px"><button onclick="importDefaultingCategory('Disconnected')">Upload / Replace Disconnected List</button></div>
   <p class="muted" id="disconnectedStatus">After upload, this area will confirm success/failure, file name, row count and time. Only the Disconnected list for the selected month will be replaced.</p>
  </section>
- <section class="card"><h2>Daily payment receipt upload</h2>
+<section class="card"><h2>Daily payment receipt upload</h2>
   <div class="filters">
    <label>Reporting month<select id="paymentUploadMonth"></select></label>
    <label>Payment receipt Excel<input id="paymentFile" type="file" accept=".xlsx,.xls"></label>
@@ -103,54 +144,12 @@ footer{padding:22px;text-align:center;color:var(--muted);font-size:11px}
   <div class="actions" style="margin-top:10px"><button onclick="importPayments()">Upload / Replace Daily Payment Receipt</button></div>
   <p class="muted" id="paymentStatus">Uploading a new payment workbook replaces the entire previously uploaded payment receipt list for the selected month. Payments from other months and all defaulting lists remain unchanged.</p>
  </section>
- <section class="card"><h2>Court case account master list</h2>
-  <div class="filters"><label>Court case Excel<input id="courtFile" type="file" accept=".xlsx,.xls"></label></div>
-  <div class="actions" style="margin-top:10px"><button onclick="importMasterList('courtCases')">Upload / Replace Court Case List</button></div>
-  <p class="muted" id="courtStatus">This independent master list remains active until Admin replaces it.</p>
- </section>
- <section class="card"><h2>Government connection master list</h2>
-  <div class="filters"><label>Government connections Excel<input id="govtFile" type="file" accept=".xlsx,.xls"></label></div>
-  <div class="actions" style="margin-top:10px"><button onclick="importMasterList('govtConnections')">Upload / Replace Government List</button></div>
-  <p class="muted" id="govtStatus">This independent master list remains active until Admin replaces it.</p>
- </section>
- <section class="card"><h2>SE Recovery format – upload template</h2>
-  <p class="muted">Upload the official SE workbook containing both Connected and Disconnected sheets. The uploaded template is retained until replaced.</p>
-  <label>SE Recovery Excel template (.xlsx)<input id="seTemplateFile" type="file" accept=".xlsx"></label>
-  <div class="actions" style="margin-top:10px"><button onclick="uploadReportTemplate('se')">Upload / Replace SE Format</button><button class="secondary" onclick="generateSEReport()">Download SE Recovery Excel</button></div>
-  <p class="muted" id="seTemplateStatus">Default SE format is available. You may upload a revised template.</p>
- </section>
- <section class="card"><h2>Chief Recovery format – upload template</h2>
-  <p class="muted">Upload the official Chief Recovery workbook separately. The uploaded template is retained until replaced.</p>
-  <label>Chief Recovery Excel template (.xlsx)<input id="chiefTemplateFile" type="file" accept=".xlsx"></label>
-  <div class="actions" style="margin-top:10px"><button onclick="uploadReportTemplate('chief')">Upload / Replace Chief Format</button><button class="secondary" onclick="generateChiefReport()">Download Chief Recovery Excel</button></div>
-  <p class="muted" id="chiefTemplateStatus">Default Chief format is available. You may upload a revised template.</p>
- </section>
- <p class="muted" id="reportStatus">Choose the reporting month in the dashboard. Each report downloads as a separate Excel workbook.</p>
- <section class="card"><h2>JE feeder and individual account assignment</h2>
-  <p class="muted">You can change the JE for any account, including accounts already assigned to another JE. Individual account assignment takes priority over feeder allocation.</p>
-  <div class="filters"><label>Assignment type<select id="assignmentType" onchange="updateAssignmentControls()"><option value="FEEDER">Feeder code</option><option value="OLD">Old account number code</option><option value="ACCOUNT">Individual account number</option></select></label><label id="assignmentCodeLabel">Code<input id="feederCode" placeholder="e.g. 1347CITY5 or DD1D"></label><label id="assignmentAccountLabel" class="hidden">Select any account<select id="assignmentAccount"><option value="">Select account</option></select></label><label>Assign to<select id="feederJE"><option>Sunil JE</option><option>Surendra JE</option><option>Parjeet JE</option><option>Sandeep JE</option></select></label></div>
-  <button style="margin-top:10px" onclick="saveAssignment()">Save / Change JE allocation</button>
-  <div id="assignmentSummary" class="muted" style="margin-top:10px"></div>
- </section>
- <section class="card"><h2>Manually add a Court Case or Government account</h2>
-  <p class="muted">Use this when an account is missing from the uploaded Court Case or Government Excel list. If the account is already in the monthly connected/disconnected list, its consumer name and outstanding amount will be linked automatically in the dashboard.</p>
-  <div class="filters"><label>Account number<input id="manualMasterAccount" placeholder="Enter account number"></label><label>Consumer name (optional)<input id="manualMasterName" placeholder="Enter consumer name"></label><label>Category<select id="manualMasterCategory"><option value="courtCases">Court Case</option><option value="govtConnections">Government</option></select></label></div>
-  <div class="actions" style="margin-top:10px"><button onclick="addManualMasterAccount()">Add account to selected list</button></div>
-  <p class="muted" id="manualMasterStatus">Manually added accounts remain in the selected master list when monthly defaulting lists are replaced.</p>
- </section>
-</div>
-<section class="card" style="margin-top:14px">
- <div class="toolbar"><h2>Consumer recovery register</h2><div class="actions"><input id="searchBox" placeholder="Search account, name, feeder..." oninput="renderTable()"><button class="secondary" onclick="exportCSV()">Export Excel</button></div></div>
- <div class="table-wrap"><table><thead><tr><th>Account No.</th><th>Consumer name</th><th>Category</th><th>Feeder</th><th>JE</th><th>Outstanding</th><th>Matched payment</th><th>Recovery status</th><th>Disconnection action</th></tr></thead><tbody id="consumerRows"><tr><td colspan="8" class="muted">No data uploaded for this month yet.</td></tr></tbody></table></div>
- <p class="muted">Recovery status is automatic from payment receipts. Concerned JEs and Admin can mark an account as Wrong Bill Identified or PDCO Affected. These flags appear in dashboard totals, Excel exports and applicable recovery reports.</p>
-</section>
-<div class="grid">
- <section class="card"><h2>Monthly archive</h2><div id="archiveList" class="muted">No monthly uploads yet.</div></section>
+</div>section>
  <section class="card"><h2>Court Case and Government master lists</h2><p>Uploaded Court Case and Government account lists are active categories and can be viewed using the dashboard category filter. These accounts remain excluded from normal recovery calculations.</p><p class="muted">Monthly defaulting lists remain independent. No consumer is automatically carried forward. Previous month data remains archived until Admin deletes it.</p></section>
 </div>
 <section class="card" style="margin-top:14px"><h2>Admin data controls</h2><p class="muted">Deletion is permanent in this browser prototype. In the production version, deletion will require Admin authentication and confirmation, with audit logging.</p><div class="actions"><button class="danger" onclick="deleteSelectedMonth()">Delete selected month's data</button><button class="secondary" onclick="backupJSON()">Download data backup</button><button class="secondary" onclick="restoreJSON()">Restore backup</button><input id="restoreFile" type="file" accept=".json" class="hidden"></div></section>
 </main>
-<footer>Azruddin Management System · Secure cloud edition · Monthly records are not automatically carried forward</footer>
+<footer>Azruddin Management System · Preview edition · Monthly records are not automatically carried forward</footer>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -439,19 +438,29 @@ function updateAssignmentControls(){
  if(type==='ACCOUNT')populateUnassignedAccounts();
 }
 function populateUnassignedAccounts(){
- let sel=document.getElementById('assignmentAccount');if(!sel)return;
- let current=sel.value,records=[...(getMonth().consumers||[])];
+ let input=document.getElementById('assignmentAccountSearch'),list=document.getElementById('assignmentAccountOptions');if(!input||!list)return;
+ let current=input.value,records=[...(getMonth().consumers||[])];
  for(let x of [...(db.globalLists?.courtCases||[]),...(db.globalLists?.govtConnections||[])])records.push(x);
  let byAccount=new Map();for(let c of records){let a=key(c.account);if(a&&!byAccount.has(a))byAccount.set(a,c)}
  let all=[...byAccount.values()].sort((a,b)=>String(a.account).localeCompare(String(b.account),undefined,{numeric:true}));
- sel.innerHTML='<option value="">Select any account to assign or reassign</option>'+all.map(c=>{let je=getJE(c);return `<option value="${escAttr(c.account)}">${esc(c.account)}${c.name?' — '+esc(c.name):''} · ${esc(c.category||'Master list')} · Current: ${esc(je)}</option>`}).join('');
- if([...sel.options].some(o=>o.value===current))sel.value=current;
+ window.__amsAssignmentRecords=all;
+ list.innerHTML=all.map(c=>{let je=getJE(c),account=String(c.account||''),name=String(c.name||''),feeder=String(c.feeder||'');let value=account+(name?' — '+name:'')+(feeder?' · '+feeder:'')+' · Current: '+je;return `<option value="${escAttr(value)}"></option>`}).join('');
+ if(current&&!all.some(c=>key(c.account)===key(current.split(' — ')[0])))input.value=current;
+}
+function findAssignmentAccount(){
+ let raw=(document.getElementById('assignmentAccountSearch')?.value||'').trim(),records=window.__amsAssignmentRecords||[];
+ if(!raw)return null;
+ return records.find(c=>{
+  let account=String(c.account||''),name=String(c.name||''),feeder=String(c.feeder||''),expected=account+(name?' — '+name:'')+(feeder?' · '+feeder:'')+' · Current: '+getJE(c);
+  return raw===expected||key(raw)===key(account);
+ })||null;
 }
 function saveAssignment(){
  let je=document.getElementById('feederJE').value,type=document.getElementById('assignmentType').value;
  if(type==='ACCOUNT'){
-  let account=key(document.getElementById('assignmentAccount').value);
-  if(!account){alert('Please select an account.');return}
+  let selectedAccount=findAssignmentAccount();
+  if(!selectedAccount){alert('Search and select an account from the suggestions. You can search by account number or consumer name.');return}
+  let account=key(selectedAccount.account);
   let previous='Unassigned';
   let c=(getMonth().consumers||[]).find(x=>key(x.account)===account)||[...(db.globalLists?.courtCases||[]),...(db.globalLists?.govtConnections||[])].find(x=>key(x.account)===account);
   if(c)previous=getJE(c);
