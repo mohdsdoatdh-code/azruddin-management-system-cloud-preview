@@ -206,7 +206,7 @@ async function initDB(){
   await cloudSaveDB(true);initMonths();render();
   document.getElementById('storageState').textContent='Secure cloud sync enabled';
   document.getElementById('appRoot').classList.add('ready');
- }catch(e){document.getElementById('storageState').textContent='Cloud connection issue';document.getElementById('loginError').textContent='Could not load cloud data: '+(e?.message||e)+'. Your sign-in is still active; please retry. If this continues, contact the app administrator.';console.error('AMS cloud initialisation failed:',e);throw e}
+ }catch(e){document.getElementById('storageState').textContent='Cloud connection issue';document.getElementById('loginError').textContent='Cloud initialisation failed: '+(e?.message||e)+'\nLocation: '+(e?.stack||'No stack trace available');console.error('AMS cloud initialisation failed:',e);throw e}
 }
 let cloudSaveTimer=null,cloudSaveBusy=false,cloudSaveAgain=false;
 function saveDB(){
@@ -647,6 +647,8 @@ document.getElementById('restoreFile').addEventListener('change',e=>{let f=e.tar
 function download(data,name,type){let b=new Blob([data],{type}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
 document.getElementById('monthFilter').addEventListener('change',render);['categoryFilter','jeFilter','amountFilter'].forEach(id=>document.getElementById(id).addEventListener('change',render));
 
+window.addEventListener('error',e=>{const box=document.getElementById('loginError');if(box&&box.textContent==='')box.textContent='Application error: '+(e.message||'Unknown error')+'\nLocation: '+(e.filename||'')+':'+(e.lineno||'')+':'+(e.colno||'')});
+
 async function signOutAdmin(){if(!confirm('Sign out of Azruddin Management System?'))return;await cloudClient.auth.signOut()}
 const SUPABASE_URL='https://tlbyscrydajuxxnainxm.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_wDfDCWIbM-MZwta5DxrloQ_8NdZdh9-';
@@ -674,6 +676,6 @@ document.getElementById('loginForm').addEventListener('submit',async e=>{
 document.getElementById('forgotPassword').addEventListener('click',async e=>{e.preventDefault();const email=document.getElementById('loginEmail').value.trim();if(!email){document.getElementById('loginError').textContent='Enter your Admin email address first, then select Forgot password.';return}const {error}=await cloudClient.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});document.getElementById('loginError').textContent=error?error.message:'If the account exists, Supabase will send password-reset instructions.'});
 (async()=>{const {data,error}=await cloudClient.auth.getSession();if(error){document.getElementById('loginError').textContent=error.message;return}if(data.session){try{await enterWithSession(data.session)}catch(e){document.getElementById('loginError').textContent=e.message}}})();
 
-initMonths();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=1.2',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});
+initMonths();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=1.7',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});
 </script>
 </body></html>
