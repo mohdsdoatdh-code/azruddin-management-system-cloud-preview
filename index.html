@@ -172,6 +172,7 @@ const feederMap={
 };
 let db={months:{},assignments:{...feederMap},globalLists:{courtCases:[],govtConnections:[]},globalListMeta:{}};
 let idb=null;
+function setHTMLIfPresent(id,value){const el=document.getElementById(id);if(el)el.innerHTML=value;}
 function openAMSDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('AzruddinManagementDB',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('appdata'))req.result.createObjectStore('appdata')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 async function initDB(){
  try{
@@ -296,7 +297,7 @@ renderTable();renderArchive();populateUnassignedAccounts();document.getElementBy
 function recoveryStatus(c,payment){if(num(payment)>0)return 'Recovered';if(c.disconnectedForRecovery===true)return 'Disconnected by JE for recovery';return 'Pending'}
 function renderTable(){
  let a=rowsFiltered(),m=getMonth(),pmap={};paymentsForMonth(m).forEach(p=>{let k=key(p.account);pmap[k]=(pmap[k]||0)+num(p.amount)});
- let body=document.getElementById('consumerRows');if(!a.length){body.innerHTML='<tr><td colspan="9" class="muted">No records match the selected month and filters.</td></tr>';return}
+ let body=document.getElementById('consumerRows');if(!body)return;if(!a.length){body.innerHTML='<tr><td colspan="9" class="muted">No records match the selected month and filters.</td></tr>';return}
  body.innerHTML=a.slice(0,1500).map(c=>{let paid=pmap[key(c.account)]||0,status=recoveryStatus(c,paid),cls=status==='Recovered'?'status-recovered':status==='Pending'?'status-pending':'status-disconnected';
  let dueDisplay=c.hasMonthlyOutstanding===false?'<span class="muted">Not in monthly defaulting list</span>':money(c.outstanding);
  let action=`<div class="actions" style="flex-direction:column;align-items:flex-start;gap:5px">
